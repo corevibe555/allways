@@ -73,7 +73,10 @@ def sign_and_broadcast_confirm(
     but is waiting for source tx confirmations before voting to initiate.
     """
     console.print('[dim]Submitting swap to validators...[/dim]')
-    proof_message = f'allways-swap:{from_tx_hash}'
+    # Include to_address in the proof so the validator can verify the
+    # from_address owner is the one declaring the destination.  This binds
+    # to_address to the authenticated identity, preventing substitution.
+    proof_message = f'allways-swap:{from_tx_hash}:{receive_address}'
     try:
         from_proof = provider.sign_from_proof(
             user_from_address,

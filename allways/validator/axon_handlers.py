@@ -480,6 +480,20 @@ async def handle_swap_confirm(
                 reject_synapse(synapse, f'Unsupported chain: {swap_from_chain}', ctx)
                 return synapse
 
+            # Verify from_tx_proof: the source-address owner must sign a message
+            # binding (from_tx_hash, to_address) to their identity.  New clients
+            # sign "allways-swap:{tx}:{to_addr}"; legacy clients sign without the
+            # to_address suffix.  Accept both during the grace period — once all
+            # clients are upgraded, remove the legacy fallback.
+            new_proof_msg = f'allways-swap:{synapse.from_tx_hash}:{synapse.to_address}'
+            legacy_proof_msg = f'allways-swap:{synapse.from_tx_hash}'
+            if not (
+                provider.verify_from_proof(synapse.from_address, new_proof_msg, synapse.from_tx_proof)
+                or provider.verify_from_proof(synapse.from_address, legacy_proof_msg, synapse.from_tx_proof)
+            ):
+                reject_synapse(synapse, 'Invalid source transaction proof', ctx)
+                return synapse
+
             # Defend against user-snipes-miner by passing expected_sender: a user
             # could otherwise reserve a miner and claim any third-party tx of the
             # right amount to the miner's address. The base provider wraps this
